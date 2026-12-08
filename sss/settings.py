@@ -268,6 +268,7 @@ TEMP_DIR = decouple.config("TEMP_DIR", default="tmp")
 PERTH_TIMEZONE = datetime.datetime.now(pytz.timezone('Australia/Perth')).tzinfo
 SPATIAL_TILE_CACHE_DIR = decouple.config("SPATIAL_TILE_CACHE_DIR", default="./spatial_tile_cache")
 SPATIAL_TILE_CACHE_BLOB = decouple.config("SPATIAL_TILE_CACHE_BLOB", default=False, cast=bool)
+SPATIAL_TILE_CACHE_ENV = decouple.config("SPATIAL_TILE_CACHE_ENV", default="dev")
 AZURE_STORAGE_CONNECTION_STRING = decouple.config("AZURE_STORAGE_CONNECTION_STRING", default="")
 AZURE_STORAGE_CONTAINER = decouple.config("AZURE_STORAGE_CONTAINER", default="")
 AZURE_STORAGE_USERNAME = decouple.config("AZURE_STORAGE_USERNAME", default="")

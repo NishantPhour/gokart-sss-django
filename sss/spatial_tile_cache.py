@@ -27,9 +27,13 @@ def _get_blob_container():
     return _blob_container(connection_string, container_name)
 
 
+def _blob_cache_root():
+    return "sss/{}/spatial_tile_cache".format(conf.settings.SPATIAL_TILE_CACHE_ENV.lower())
+
+
 def _cache_folder_path(cache_folder, hashkey):
     if conf.settings.SPATIAL_TILE_CACHE_BLOB:
-        root = "sss/{}/spatial_tile_cache".format(conf.settings.ENV_TYPE.lower())
+        root = _blob_cache_root()
     else:
         root = conf.settings.SPATIAL_TILE_CACHE_DIR
     return root + "/" + cache_folder + "/" + hashkey[0:1] + "/" + hashkey[0:2] + "/"
@@ -67,7 +71,7 @@ def purge_expired_blob_cache():
     from azure.core.exceptions import ResourceNotFoundError
 
     container = _get_blob_container()
-    prefix = "sss/{}/spatial_tile_cache/".format(conf.settings.ENV_TYPE.lower())
+    prefix = _blob_cache_root() + "/"
     for blob in container.list_blobs(name_starts_with=prefix):
         if not blob.name.endswith("-meta.json"):
             continue
