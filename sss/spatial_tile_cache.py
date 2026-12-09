@@ -67,31 +67,6 @@ def open_cache(cache_path):
     return open(cache_path, 'rb')
 
 
-def purge_expired_blob_cache():
-    from azure.core.exceptions import ResourceNotFoundError
-
-    container = _get_blob_container()
-    prefix = _blob_cache_root() + "/"
-    for blob in container.list_blobs(name_starts_with=prefix):
-        if not blob.name.endswith("-meta.json"):
-            continue
-        raw_metadata = _read_blob(blob.name)
-        if raw_metadata is None:
-            continue
-        meta_data = json.loads(raw_metadata)
-        created = datetime.strptime(meta_data["current_date_time"], "%Y-%m-%d %H:%M:%S")
-        if int(datetime.now().timestamp()) - int(created.timestamp()) > int(meta_data["cache_expiry"]):
-            hash_path = blob.name[:-len("-meta.json")]
-            tile_path = _cache_file_name(hash_path, meta_data)
-            # A missing tile is expected if another purge has already removed it.
-            for path in (tile_path, blob.name):
-                try:
-                    container.delete_blob(path)
-                except ResourceNotFoundError as error:
-                    if getattr(error, "error_code", None) != "BlobNotFound":
-                        raise
-
-
 def generate_hash_key(input_string):
     """
     Generates a SHA-256 hexadecimal hash key from an input string.
