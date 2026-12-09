@@ -2,7 +2,6 @@ from django.core.management.base import BaseCommand
 import requests
 from django import conf
 from django.core.cache import cache
-from sss import models
 from sss import spatial_tile_cache
 import os, errno
 import time
@@ -18,10 +17,51 @@ class Command(BaseCommand):
     help = 'Purge expired spatial tile cache'
     command_name = 'purge_expired_spatial_cache'
 
+    def _purge_expired_blob_cache(self):
+        from azure.core.exceptions import ResourceNotFoundError
+
+        container = spatial_tile_cache._get_blob_container()
+        prefix = spatial_tile_cache._blob_cache_root() + "/"
+        for blob in container.list_blobs(name_starts_with=prefix):
+            if not blob.name.endswith("-meta.json"):
+                continue
+            raw_metadata = spatial_tile_cache._read_blob(blob.name)
+            if raw_metadata is None:
+                continue
+            try:
+                data = json.loads(raw_metadata)
+                if 'status_code' in data and 'cache_expiry' in data and 'current_date_time' in data:
+                    current_date_time = data["current_date_time"]
+                    cache_expiry = data["cache_expiry"]
+                    cache_creation_dt = datetime.strptime(current_date_time, "%Y-%m-%d %H:%M:%S")
+
+                    now = datetime.now()
+                    diff = now - cache_creation_dt
+                    in_seconds = diff.seconds
+                    if in_seconds > cache_expiry:
+                        print ("Cache expired with expiry {} calculated at {} ".format(cache_expiry,in_seconds))
+                        hash_path = blob.name[:-len("-meta.json")]
+                        tile_path = spatial_tile_cache._cache_file_name(hash_path, data)
+                        try:
+                            container.delete_blob(tile_path)
+                        except ResourceNotFoundError as error:
+                            if getattr(error, "error_code", None) != "BlobNotFound":
+                                raise
+                        try:
+                            container.delete_blob(blob.name)
+                        except ResourceNotFoundError as error:
+                            if getattr(error, "error_code", None) != "BlobNotFound":
+                                raise
+                            print(f"File '{blob.name}' does not exist.")
+                        else:
+                            print(f"File '{blob.name}' has been deleted.")
+            except Exception as e:
+                print (e)
+
     def handle(self, *args, **kwargs):
         start_time = timezone.now()
         if conf.settings.SPATIAL_TILE_CACHE_BLOB:
-            spatial_tile_cache.purge_expired_blob_cache()
+            self._purge_expired_blob_cache()
             return
         try:
          
