@@ -570,6 +570,7 @@ def _calculateArea(feature,kmiserver,session_cookies,options,run_in_other_proces
     
     area_data["layers"] = {}
     areas_map = {} if merge_result else None
+    bbox = ",".join(str(value) for value in transformed_geometry.bounds)
     for layer in layers:
         try:
             kmi_server = layer["kmiservice"]
@@ -578,9 +579,9 @@ def _calculateArea(feature,kmiserver,session_cookies,options,run_in_other_proces
             area_data["layers"][layer["id"]] = {"areas":layer_area_data}
 
             if layer.get('cqlfilter'):
-                layer_url="{}/geoserver/wfs?service=wfs&version=2.0&request=GetFeature&typeNames={}&outputFormat=json&cql_filter=BBOX({},{},{},{},{}) AND {}".format(kmi_server,layer["layerid"],layerdefinition(layer)["geometry_property"]["name"],geometry.bounds[1],geometry.bounds[0],geometry.bounds[3],geometry.bounds[2],layer['cqlfilter'])
+                layer_url="{}/geoserver/wfs?service=wfs&version=2.0&request=GetFeature&typeNames={}&outputFormat=json&srsName={}&cql_filter=BBOX({},{},'{}') AND {}".format(kmi_server,layer["layerid"],target_projection,layerdefinition(layer)["geometry_property"]["name"],bbox,target_projection,layer['cqlfilter'])
             else:
-                layer_url="{}/geoserver/wfs?service=wfs&version=2.0&request=GetFeature&typeNames={}&outputFormat=json&bbox={},{},{},{}".format(kmi_server,layer["layerid"],geometry.bounds[1],geometry.bounds[0],geometry.bounds[3],geometry.bounds[2])
+                layer_url="{}/geoserver/wfs?service=wfs&version=2.0&request=GetFeature&typeNames={}&outputFormat=json&srsName={}&bbox={},{}".format(kmi_server,layer["layerid"],target_projection,bbox,target_projection)
 
             layer_features = retrieveFeatures(layer_url,session_cookies,layer["layerid"])["features"]
 
@@ -594,7 +595,6 @@ def _calculateArea(feature,kmiserver,session_cookies,options,run_in_other_proces
                 if not layer_geometry.is_valid:
                    layer_geometry = layer_geometry.buffer(0)      #Times out if reserves is a single massive poly
                   #  return {"status":"failed","data":"invalid polygon in tenure layer, probably the other_tenures layer"}
-                layer_geometry = transform(layer_geometry,target_proj=target_projection)
                 if not isinstance(layer_geometry,Polygon) and not isinstance(layer_geometry,MultiPolygon):
                     continue
                 intersections = extractPolygons(transformed_geometry.intersection(layer_geometry))
