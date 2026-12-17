@@ -11,20 +11,22 @@ import threading
 
 
 @lru_cache(maxsize=1)
-def _blob_container(connection_string, container_name):
+def _blob_container(account_url, sas_token, container_name):
     from azure.storage.blob import BlobServiceClient
 
-    return BlobServiceClient.from_connection_string(connection_string).get_container_client(container_name)
+    return BlobServiceClient(account_url=account_url, credential=sas_token).get_container_client(container_name)
 
 
 def _get_blob_container():
-    connection_string = conf.settings.AZURE_STORAGE_CONNECTION_STRING
+    account_url = conf.settings.AZURE_STORAGE_ACCOUNT_URL
+    sas_token = conf.settings.AZURE_STORAGE_SAS_TOKEN
     container_name = conf.settings.AZURE_STORAGE_CONTAINER
-    if not connection_string or not container_name:
+    if not account_url or not sas_token or not container_name:
         raise ImproperlyConfigured(
-            "SPATIAL_TILE_CACHE_BLOB requires AZURE_STORAGE_CONNECTION_STRING and AZURE_STORAGE_CONTAINER."
+            "SPATIAL_TILE_CACHE_BLOB requires AZURE_STORAGE_ACCOUNT_URL, AZURE_STORAGE_SAS_TOKEN, "
+            "and AZURE_STORAGE_CONTAINER."
         )
-    return _blob_container(connection_string, container_name)
+    return _blob_container(account_url, sas_token, container_name)
 
 
 def _blob_cache_root():
